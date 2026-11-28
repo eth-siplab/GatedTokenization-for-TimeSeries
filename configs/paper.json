@@ -1,0 +1,445 @@
+{
+  "training": {
+    "dim": 64,
+    "depth": 6,
+    "heads": 4,
+    "mlp_dim": 128,
+    "dropout": 0.1,
+    "batch_size": 512,
+    "test_batch_size": 512,
+    "lr": 0.001,
+    "weight_decay": 1e-06,
+    "epochs": 999,
+    "patience": 25,
+    "monitor": "loss",
+    "seeds": "1,11,21",
+    "cases": "subject_val",
+    "require_val": true
+  },
+  "methods": {
+    "gated": {
+      "tokenizer": "multikernel"
+    },
+    "equal-gates": {
+      "tokenizer": "multikernel",
+      "fixed_equal_gates": true
+    },
+    "same-kernel": {
+      "tokenizer": "multikernel"
+    },
+    "single-kernel": {
+      "tokenizer": "kernel"
+    },
+    "multilinear": {
+      "tokenizer": "multilinear"
+    },
+    "linear": {
+      "tokenizer": "normal"
+    },
+    "overlap": {
+      "tokenizer": "overlap_linear"
+    },
+    "window-sweep": {
+      "tokenizer": "normal"
+    },
+    "totem": {
+      "backbone": "totem",
+      "patch_sizes": "1",
+      "totem_num_residual_layers": 4,
+      "totem_per_seed": true
+    },
+    "pathformer": {
+      "backbone": "PathFormer",
+      "patch_sizes": "1",
+      "pathformer_layers": 2,
+      "pathformer_k": 4,
+      "pathformer_revin": true
+    },
+    "medformer": {
+      "backbone": "MedFormer",
+      "patch_sizes": "1",
+      "medformer_layers": 4,
+      "medformer_patch_len_list": "4,16,32"
+    },
+    "kairos": {
+      "backbone": "kairos",
+      "patch_sizes": "1",
+      "kairos_num_layers": 8
+    },
+    "perimidformer": {
+      "backbone": "PerimidFormer",
+      "patch_sizes": "1"
+    },
+    "mtst": {
+      "backbone": "MTST",
+      "patch_sizes": "1"
+    },
+    "scaleformer": {
+      "backbone": "ScaleFormer",
+      "patch_sizes": "1"
+    }
+  },
+  "groups": {
+    "ppg": {
+      "gated": {
+        "patch_sizes": "4",
+        "kernels": "9,17,33"
+      },
+      "equal-gates": {
+        "patch_sizes": "4",
+        "kernels": "9,17,33"
+      },
+      "same-kernel": {
+        "patch_sizes": "4",
+        "kernels": "9,9,9"
+      },
+      "single-kernel": {
+        "patch_sizes": "4",
+        "single_kernel_size": 7
+      },
+      "multilinear": {
+        "patch_sizes": "4"
+      },
+      "pathformer": {
+        "pathformer_expert_patches": "8,4,2"
+      },
+      "mtst": {
+        "mtst_layers": 4,
+        "mtst_patch_len_ls": "4,8,16",
+        "mtst_stride_ls": "2,4,8"
+      },
+      "scaleformer": {
+        "depth": 8
+      }
+    },
+    "imu": {
+      "gated": {
+        "patch_sizes": "2",
+        "kernels": "5,9"
+      },
+      "equal-gates": {
+        "patch_sizes": "2",
+        "kernels": "5,9"
+      },
+      "same-kernel": {
+        "patch_sizes": "2",
+        "kernels": "5,5"
+      },
+      "single-kernel": {
+        "patch_sizes": "2",
+        "single_kernel_size": 7
+      },
+      "multilinear": {
+        "patch_sizes": "2"
+      },
+      "pathformer": {
+        "pathformer_expert_patches": "8,4,2"
+      },
+      "mtst": {
+        "mtst_layers": 4,
+        "mtst_patch_len_ls": "2,4,8",
+        "mtst_stride_ls": "1,2,4"
+      },
+      "scaleformer": {
+        "depth": 8
+      }
+    },
+    "ecg_eeg": {
+      "gated": {
+        "patch_sizes": "8",
+        "kernels": "33,65,129"
+      },
+      "equal-gates": {
+        "patch_sizes": "8",
+        "kernels": "33,65,129"
+      },
+      "same-kernel": {
+        "patch_sizes": "8",
+        "kernels": "33,33,33"
+      },
+      "single-kernel": {
+        "patch_sizes": "8",
+        "single_kernel_size": 63
+      },
+      "multilinear": {
+        "patch_sizes": "8"
+      },
+      "pathformer": {
+        "pathformer_expert_patches": "50,20,10"
+      },
+      "mtst": {
+        "mtst_layers": 3,
+        "mtst_patch_len_ls": "8,16,32",
+        "mtst_stride_ls": "2,4,8"
+      },
+      "scaleformer": {
+        "depth": 8,
+        "dim": 128,
+        "mlp_dim": 256,
+        "scaleformer_scales": "16,8,4,2"
+      },
+      "totem": {
+        "totem_epochs": 100,
+        "totem_num_embeddings": 1024
+      },
+      "medformer": {
+        "medformer_patch_len_list": "16,64,128"
+      },
+      "kairos": {
+        "kairos_input_patch_size": 32,
+        "kairos_input_patch_stride": 32
+      }
+    }
+  },
+  "datasets": {
+    "ieee_small": {
+      "group": "ppg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "32"
+        },
+        "overlap": {
+          "patch_sizes": "16",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64,128"
+        }
+      }
+    },
+    "ieee_big": {
+      "group": "ppg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "32"
+        },
+        "overlap": {
+          "patch_sizes": "16",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64,128"
+        }
+      }
+    },
+    "dalia": {
+      "group": "ppg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "4"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64,128"
+        },
+        "perimidformer": {
+          "perimid_moving_avg": 15
+        }
+      }
+    },
+    "wildppg": {
+      "group": "ppg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "8"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64,128"
+        },
+        "perimidformer": {
+          "perimid_moving_avg": 15
+        }
+      }
+    },
+    "bidmc": {
+      "group": "ppg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "64"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64,128"
+        }
+      },
+      "available": false,
+      "reason": "BIDMC's original dataset loader was not recovered."
+    },
+    "ucihar": {
+      "group": "imu",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "16"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64"
+        }
+      }
+    },
+    "hhar": {
+      "group": "imu",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "2"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64"
+        },
+        "perimidformer": {
+          "perimid_moving_avg": 15
+        }
+      }
+    },
+    "usc": {
+      "group": "imu",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "16"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64"
+        },
+        "perimidformer": {
+          "perimid_moving_avg": 15
+        }
+      }
+    },
+    "clemson": {
+      "group": "imu",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "8"
+        },
+        "overlap": {
+          "patch_sizes": "64",
+          "overlap_stride": 32
+        },
+        "window-sweep": {
+          "patch_sizes": "1,2,4,8,16,32,64,128"
+        },
+        "mtst": {
+          "mtst_patch_len_ls": "8,16,32",
+          "mtst_stride_ls": "4,8,16"
+        }
+      },
+      "available": false,
+      "reason": "Clemson's original dataset loader and prediction head were not recovered."
+    },
+    "cinc2017": {
+      "group": "ecg_eeg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "128"
+        },
+        "overlap": {
+          "patch_sizes": "128",
+          "overlap_stride": 16
+        },
+        "window-sweep": {
+          "patch_sizes": "4,8,16,32,64,128,256,512,1024"
+        },
+        "perimidformer": {
+          "dim": 128,
+          "perimid_top_k": 4,
+          "perimid_moving_avg": 15
+        },
+        "mtst": {
+          "heads": 2
+        }
+      },
+      "settings": {
+        "cinc2017_test_ratio": 0.2,
+        "cinc2017_val_fraction_of_remaining": 0.25
+      }
+    },
+    "ptbxl": {
+      "group": "ecg_eeg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "4"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "2,4,8,16,32,64,128,256,512"
+        },
+        "perimidformer": {
+          "perimid_moving_avg": 15
+        },
+        "mtst": {
+          "heads": 2
+        }
+      }
+    },
+    "chapman": {
+      "group": "ecg_eeg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "32"
+        },
+        "overlap": {
+          "patch_sizes": "8",
+          "overlap_stride": 4
+        },
+        "window-sweep": {
+          "patch_sizes": "2,4,8,16,32,64,128,256,512"
+        },
+        "perimidformer": {
+          "perimid_moving_avg": 15
+        },
+        "mtst": {
+          "heads": 2
+        }
+      }
+    },
+    "sleep": {
+      "group": "ecg_eeg",
+      "overrides": {
+        "linear": {
+          "patch_sizes": "64"
+        },
+        "overlap": {
+          "patch_sizes": "32",
+          "overlap_stride": 8
+        },
+        "window-sweep": {
+          "patch_sizes": "4,8,16,32,64,128,256,512,1024"
+        },
+        "perimidformer": {
+          "dim": 128,
+          "perimid_top_k": 4,
+          "perimid_moving_avg": 15
+        },
+        "mtst": {
+          "heads": 2,
+          "mtst_patch_len_ls": "16,32,64",
+          "mtst_stride_ls": "4,8,16"
+        }
+      }
+    }
+  }
+}
