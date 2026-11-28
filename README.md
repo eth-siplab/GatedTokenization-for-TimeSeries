@@ -1,6 +1,6 @@
 # Temporal-Scale Sensitivity in Time-Series Tokenization and Scale-Robust Token Estimation by Gated Sum
 
-Berken Utku Demirel and Christian Holz · NeurIPS 2026 · [Paper on OpenReview](https://openreview.net/forum?id=iQ0TBYaLes)
+NeurIPS 2026 · [Paper on OpenReview](https://openreview.net/forum?id=iQ0TBYaLes)
 
 Time-series tokenization trades off temporal detail against estimation stability. Short windows retain local changes but contain fewer samples for each token estimate. Long windows stabilize estimation while compressing more variation into each token. Our tokenizer applies temporal convolutions with different kernel sizes on a shared grid. It combines their outputs with learned scalar sigmoid gates, then normalizes the result before passing it to the Transformer. The shared stride determines the number of tokens.
 
@@ -15,9 +15,9 @@ python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://downl
 python -m pip install -r requirements.txt
 ```
 
-## Train on UCI HAR
+## Example for training on UCIHAR
 
-Download and extract the UCI HAR Dataset so that `data/UCI HAR Dataset/` contains the `train/` and `test/` directories. The loader builds its per-subject cache on first use. [UCI HAR dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
+Download and extract the UCIHAR Dataset so that `data/UCI HAR Dataset/` contains the `train/` and `test/` directories. The loader builds its per-subject cache on first use. [UCIHAR dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
 
 Run the gated tokenizer and the linear patch baseline. Both commands use three seeds and five held-out subject folds.
 
@@ -45,11 +45,10 @@ torchrun --standalone --nproc-per-node=1 evaluate.py checkpoint \
 
 ## Synthetic benchmark
 
-The smoke profile runs a small experiment from Appendix I. It doubles the sampling rate and patch length in the second condition so that each token covers the same amount of time in both conditions. The signals are generated during the run.
+The profile runs a small experiment from Appendix I. It doubles the sampling rate and patch length in the second condition so that each token covers the same amount of time in both conditions. The signals are generated during the run.
 
 ```bash
-torchrun --standalone --nproc-per-node=1 --module synthetic.train \
-  --profile smoke --num-workers 0
+torchrun --standalone --nproc-per-node=1 --module synthetic.train --num-workers 0
 ```
 
 ## Citation
