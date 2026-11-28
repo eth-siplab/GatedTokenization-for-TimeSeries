@@ -1,14 +1,12 @@
 # Temporal-Scale Sensitivity in Time-Series Tokenization and Scale-Robust Token Estimation by Gated Sum
 
-Berken Utku Demirel and Christian Holz · NeurIPS 2026 · [Publication listing](https://siplab.org/publications)
+Berken Utku Demirel and Christian Holz · NeurIPS 2026 · [Paper on OpenReview](https://openreview.net/forum?id=iQ0TBYaLes)
 
-Window length controls a tradeoff in time-series tokenization. Short windows can track local changes but provide fewer samples for each estimate. Long windows stabilize estimation while asking each token to summarize more variation. The paper's multitaper-inspired tokenizer applies multiple temporal convolutional views on a common grid, weights each view with a learned scalar sigmoid gate, and sums the views before layer normalization and the Transformer encoder. The number of temporal tokens is set by the shared stride.
-
-The supervised runner covers PPG heart-rate estimation, IMU activity recognition, ECG classification, and EEG sleep staging. [Dataset preparation](docs/DATASETS.md) lists every paper dataset, including the recovered input formats and missing preprocessing. [Reproduction notes](docs/REPRODUCTION.md) describe the configurations, archived matches, and known differences from the paper.
+Time-series tokenization trades off temporal detail against estimation stability. Short windows retain local changes but contain fewer samples for each token estimate. Long windows stabilize estimation while compressing more variation into each token. Our tokenizer applies temporal convolutions with different kernel sizes on a shared grid. It combines their outputs with learned scalar sigmoid gates, then normalizes the result before passing it to the Transformer. The shared stride determines the number of tokens.
 
 ## Installation
 
-Use Python 3.11 and a CUDA-capable GPU for training and checkpoint evaluation. The release was smoke-tested with PyTorch 2.9.1 and CUDA 12.8.
+Use Python 3.11 and a CUDA-capable GPU for training and checkpoint evaluation. The commands below install PyTorch 2.9.1 with CUDA 12.8.
 
 ```bash
 python3.11 -m venv .venv
@@ -17,9 +15,11 @@ python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://downl
 python -m pip install -r requirements.txt
 ```
 
-## Train and evaluate
+## Train on UCI HAR
 
-After preparing the data, select a dataset and a method. The example uses the three reported seeds and all five UCIHAR target domains.
+Download and extract the UCI HAR Dataset so that `data/UCI HAR Dataset/` contains the `train/` and `test/` directories. The loader builds its per-subject cache on first use. [UCI HAR dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
+
+Run the gated tokenizer and the linear patch baseline. Both commands use three seeds and five held-out subject folds.
 
 ```bash
 export UCIHAR_RAW_DIR="$PWD/data/UCI HAR Dataset"
@@ -28,10 +28,14 @@ torchrun --standalone --nproc-per-node=1 train.py \
   --preset paper --dataset ucihar --method gated
 
 torchrun --standalone --nproc-per-node=1 train.py \
-  --config configs/recovered/ucihar-linear.json
+  --preset paper --dataset ucihar --method linear
 ```
 
-Each run records its configuration in `config.json`, split-level validation and test metrics in `results.csv`, and seed-level aggregates in `summary.json`. Gated runs also record the best-checkpoint gate weights in `gates.jsonl`. The runner checkpoints the model with the best validation loss and evaluates it on the test split. To repeat evaluation or summarize an existing run, set `RUN_DIR` to the output directory printed by training.
+## Evaluate a checkpoint
+
+Training selects the checkpoint with the lowest validation loss and evaluates it on the test split. Each run writes per-fold metrics to `results.csv` and aggregates them across seeds in `summary.json`. Gated runs also write the learned weights to `gates.jsonl`.
+
+Set `RUN_DIR` to the directory printed by the gated run. The checkpoint below is for seed 1, held-out subject 0, and stride 2.
 
 ```bash
 python evaluate.py summary "$RUN_DIR"
@@ -39,7 +43,9 @@ torchrun --standalone --nproc-per-node=1 evaluate.py checkpoint \
   "$RUN_DIR/checkpoints/best_seed1_td0_P2.pt"
 ```
 
-Appendix I has a dataset-free smoke command. The smoke profile trains and evaluates one matched-temporal-support A/B pair.
+## Synthetic benchmark
+
+The smoke profile runs a small experiment from Appendix I. It doubles the sampling rate and patch length in the second condition so that each token covers the same amount of time in both conditions. The signals are generated during the run.
 
 ```bash
 torchrun --standalone --nproc-per-node=1 --module synthetic.train \
@@ -52,7 +58,8 @@ torchrun --standalone --nproc-per-node=1 --module synthetic.train \
 @inproceedings{demirel2026temporalscale,
   title     = {Temporal-Scale Sensitivity in Time-Series Tokenization and Scale-Robust Token Estimation by Gated Sum},
   author    = {Demirel, Berken Utku and Holz, Christian},
-  booktitle = {Advances in Neural Information Processing Systems},
-  year      = {2026}
+  booktitle = {The Fortieth Annual Conference on Neural Information Processing Systems},
+  year      = {2026},
+  url       = {https://openreview.net/forum?id=iQ0TBYaLes}
 }
 ```
