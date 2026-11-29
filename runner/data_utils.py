@@ -13,6 +13,7 @@ DEFAULT_N_CLASS_BY_DATASET = {
     "hhar": 6,
     "usc": 12,
     "bidmc": 180,
+    "clemson": 49,
     "ptbxl": 5,
     "cinc2017": 4,
     "sleep": 5,
@@ -29,6 +30,7 @@ def set_domains(dataset: str):
         "hhar": ["a", "b", "c", "d"],
         "usc": list(range(10, 14)),
         "bidmc": list(range(0, 10)),
+        "clemson": list(range(0, 10)),
         "wildppg": list(range(0, 5)),
         "ptbxl": [0],
         "cinc2017": [0],
@@ -55,9 +57,11 @@ def prep_dataset(args):
         from data_preprocess.data_preprocess_dalia import prep_dalia
         return prep_dalia(args)
     if args.dataset == "clemson":
-        raise ValueError("The original Clemson loader and prediction head were not recovered. See docs/DATASETS.md.")
+        from data_preprocess.data_preprocess_clemson import prep_clemson
+        return prep_clemson(args)
     if args.dataset == "bidmc":
-        raise ValueError("The original BIDMC loader was not recovered. See docs/DATASETS.md.")
+        from data_preprocess.data_prep_bidmc import prep_bidmc
+        return prep_bidmc(args)
     if args.dataset == "wildppg":
         from data_preprocess.data_preprocess_wildppg import prep_wild
         return prep_wild(args)
@@ -127,7 +131,7 @@ def metric_mode(dataset: str) -> str:
     ds = _norm_dataset_name(dataset)
     if ds in ("ucihar", "hhar", "usc"):
         return "cls"
-    if ds in ("ieee_small", "ieee_big", "dalia", "bidmc", "wildppg"):
+    if ds in ("ieee_small", "ieee_big", "dalia", "bidmc", "wildppg", "clemson"):
         return "ord"
     if ds == "ptbxl":
         return "ml"

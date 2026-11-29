@@ -14,7 +14,6 @@ import torch.distributed as dist
 from runner.ddp_utils import ddp_setup, ddp_cleanup, is_main, set_seed
 from runner.data_utils import (
     set_domains,
-    prep_dataset,
     resolve_n_class,
 )
 from runner.training import train_one_run_ddp
@@ -23,7 +22,7 @@ from runner.evaluation import summarize_csv
 
 def parse_args():
     preset_parser = argparse.ArgumentParser(add_help=False)
-    preset_parser.add_argument("--config", type=Path, help="Load a JSON argument file from configs/recovered or a previous run")
+    preset_parser.add_argument("--config", type=Path, help="Load a JSON argument file from a previous run")
     preset_parser.add_argument("--preset", choices=["paper"], help="Use the paper settings in configs/paper.json")
     selected, _ = preset_parser.parse_known_args()
     p = argparse.ArgumentParser(parents=[preset_parser])
@@ -217,8 +216,6 @@ def make_run_dir(root: str, tag: str):
 
 def main():
     args = parse_args()
-    if args.dataset in ("clemson", "bidmc"):
-        prep_dataset(args)  # Report missing original loaders before initializing DDP.
     args.n_class = resolve_n_class(args)
     rank, local_rank, world_size, device = ddp_setup()
 

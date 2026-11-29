@@ -271,9 +271,7 @@
         "window-sweep": {
           "patch_sizes": "1,2,4,8,16,32,64,128"
         }
-      },
-      "available": false,
-      "reason": "BIDMC's original dataset loader was not recovered."
+      }
     },
     "ucihar": {
       "group": "imu",
@@ -343,9 +341,7 @@
           "mtst_patch_len_ls": "8,16,32",
           "mtst_stride_ls": "4,8,16"
         }
-      },
-      "available": false,
-      "reason": "Clemson's original dataset loader and prediction head were not recovered."
+      }
     },
     "cinc2017": {
       "group": "ecg_eeg",
