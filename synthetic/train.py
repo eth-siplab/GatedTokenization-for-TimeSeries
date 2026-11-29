@@ -732,15 +732,13 @@ def main():
     from .models.backbones import Transformer
 
     parser = argparse.ArgumentParser(description="Run synthetic token-length experiments")
-    parser.add_argument("--profile", choices=["paper", "archived-small-width", "smoke"], default="paper")
+    parser.add_argument("--profile", choices=["paper", "archived-small-width"], default="paper")
     parser.add_argument("--out-root", default="runs/synthetic")
     parser.add_argument("--num-workers", type=int, default=4)
     args = parser.parse_args()
     settings = {
         "paper": dict(variants=(1, 2, 3, 4), class_counts=(64,), dim_values=(None,), batch_size=2048),
         "archived-small-width": dict(batch_size=256),
-        "smoke": dict(variants=(1,), class_counts=(4,), model_sizes=("small",), dim_values=(12,),
-                      patch_sizes=(16,), snr_list=(10,), batch_size=8, epochs=1, split_sizes=(32, 16, 16)),
     }
     run_suite_ddp(Transformer_cls=Transformer, out_root=args.out_root,
                   num_workers=args.num_workers, **settings[args.profile])

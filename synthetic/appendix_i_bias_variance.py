@@ -248,7 +248,6 @@ def parse_args():
     parser.add_argument("--f0-max", type=float, default=7.0, help="uniform f0 upper bound (Hz)")
     parser.add_argument("--kappa-min", type=float, default=0.75, help="uniform chirp-rate lower bound (Hz/s)")
     parser.add_argument("--kappa-max", type=float, default=1.25, help="uniform chirp-rate upper bound (Hz/s)")
-    parser.add_argument("--quick", action="store_true", help="small deterministic smoke configuration")
     args = parser.parse_args()
     args.token_sizes = sorted(parse_csv(args.token_sizes, int))
     args.seeds = parse_csv(args.seeds, int)
@@ -261,9 +260,6 @@ def parse_args():
         parser.error(f"all token sizes must divide duration*fs = {length}")
     if args.f0_max <= args.f0_min or args.kappa_max <= args.kappa_min:
         parser.error("randomization ranges must have max > min")
-    if args.quick:
-        args.token_sizes, args.seeds = [8, 32, 128], args.seeds[:1]
-        args.n_clean, args.replicas, args.batch_size = 16, 64, 4
     return args
 
 

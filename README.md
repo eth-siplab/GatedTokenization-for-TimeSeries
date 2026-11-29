@@ -90,10 +90,10 @@ PathFormer, ScaleFormer, Peri-midFormer, and MTST configs require the correspond
 
 ## Synthetic benchmark
 
-The smoke profile runs a small experiment from Appendix I. It doubles the sampling rate and patch length in the second condition so that each token covers the same amount of time in both conditions. The signals are generated during the run.
+Appendix I compares tokenization at two sampling rates. The second condition doubles both the sampling rate and the patch length, keeping the duration of each token fixed.
 
 ```bash
-torchrun --standalone --nproc-per-node=1 --module synthetic.train --profile smoke --num-workers 0
+torchrun --standalone --nproc-per-node=1 --module synthetic.train --profile paper
 ```
 
 ## Citation

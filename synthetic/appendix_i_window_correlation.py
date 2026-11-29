@@ -238,7 +238,6 @@ def parse_args():
     parser.add_argument("--f0-max", type=float, default=7.0)
     parser.add_argument("--kappa-min", type=float, default=0.75)
     parser.add_argument("--kappa-max", type=float, default=1.25)
-    parser.add_argument("--quick", action="store_true", help="small deterministic smoke configuration")
     args = parser.parse_args()
     args.strides = sorted(parse_csv(args.strides, int), reverse=True)
     args.seeds = parse_csv(args.seeds, int)
@@ -251,9 +250,6 @@ def parse_args():
         parser.error("strides must be unique positive integers no larger than P")
     if args.f0_max <= args.f0_min or args.kappa_max <= args.kappa_min:
         parser.error("chirp randomization ranges must have max > min")
-    if args.quick:
-        args.strides, args.seeds = [args.patch_size, args.patch_size // 2], args.seeds[:1]
-        args.n_clean, args.replicas, args.batch_size = 16, 64, 4
     return args
 
 
