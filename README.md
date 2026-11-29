@@ -1,13 +1,14 @@
 # Temporal-Scale Sensitivity in Time-Series Tokenization and Scale-Robust Token Estimation by Gated Sum
 
 NeurIPS 2026 · [Paper](https://openreview.net/forum?id=iQ0TBYaLes) 
-[TL;DR Video](tldr/) 
+
+https://github.com/user-attachments/assets/ce9786e2-44b3-49ff-a7b8-1bbbe6f3892f
 
 ## Overview
 
 How does the temporal scale of tokenization affect time-series Transformers?
 
-Tokenizing a time series involves a trade-off between approximation and estimation. Short temporal windows preserve finer temporal details but provide fewer samples for estimating each token. Longer windows improve estimation stability at the expense of temporal detail.
+Tokenizing a time series involves a tradeoff between approximation and estimation. Short temporal windows preserve finer temporal details but provide fewer samples for estimating each token. Longer windows improve estimation stability at the expense of temporal detail.
 
 We study this trade-off and introduce a lightweight tokenizer that combines estimates from different temporal windows through a learned gated sum. The tokenizer operates on a shared temporal grid and can be used without modifying the Transformer backbone.
 
