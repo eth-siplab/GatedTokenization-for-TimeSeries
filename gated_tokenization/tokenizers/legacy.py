@@ -280,7 +280,9 @@ class FFTGatedPatchEmbedding(nn.Module):
         return z
 
 
-class MultiTaperPatchEmbedding(nn.Module):
+class LegacyTimeMixingTokenizer(nn.Module):
+    """Average learned projections of time-mixed views of a single patch."""
+
     def __init__(self, n_channel, dim=128, patch_size=16, K=4):
         super().__init__()
         self.C, self.P, self.K, self.dim = n_channel, patch_size, K, dim
@@ -321,3 +323,7 @@ class MultiTaperPatchEmbedding(nn.Module):
 
         z = torch.stack(z_list, dim=2)  # (B,N,K,dim)
         return z.mean(dim=2)            # (B,N,dim)
+
+
+# Preserve imports and class lookup for trusted historical whole-model files.
+MultiTaperPatchEmbedding = LegacyTimeMixingTokenizer

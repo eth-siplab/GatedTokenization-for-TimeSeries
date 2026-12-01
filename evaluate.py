@@ -13,6 +13,7 @@ from runner.data_utils import _infer_C_T_from_sample, metric_mode, prep_dataset
 from runner.ddp_utils import ddp_cleanup, ddp_setup, set_seed
 from runner.evaluation import eval_cls_ddp, eval_multilabel_ddp, summarize_csv
 from runner.model_factory import build_model, totem_checkpoint_path
+from runner.tokenizer_config import migrate_run_names
 
 
 def main():
@@ -39,7 +40,7 @@ def main():
         return
 
     saved = torch.load(options.path, map_location="cpu", weights_only=True)
-    args = argparse.Namespace(**saved["args"])
+    args = argparse.Namespace(**migrate_run_names(saved["args"]))
     args.target_domain = saved["target_domain"]
     if options.totem_ckpt_dir:
         args.totem_ckpt_dir = options.totem_ckpt_dir

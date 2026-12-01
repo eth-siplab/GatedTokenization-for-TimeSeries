@@ -21,7 +21,7 @@ class Transformer(nn.Module):
             out = self.classifier(x)
             return out, x
     
-    # expose auxiliary tokenizer losses (fft_moe / lifted / multitaper)
+    # Expose auxiliary losses for experimental tokenizers.
     def extra_loss(self):
         if hasattr(self.transformer, "extra_loss") and callable(self.transformer.extra_loss):
             return self.transformer.extra_loss()

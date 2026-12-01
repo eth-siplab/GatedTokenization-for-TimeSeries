@@ -17,15 +17,15 @@
     "require_val": true
   },
   "methods": {
-    "gated": {
-      "tokenizer": "multikernel"
+    "multitaper": {
+      "tokenizer": "multitaper"
     },
     "equal-gates": {
-      "tokenizer": "multikernel",
+      "tokenizer": "multitaper",
       "fixed_equal_gates": true
     },
     "same-kernel": {
-      "tokenizer": "multikernel"
+      "tokenizer": "multitaper"
     },
     "single-kernel": {
       "tokenizer": "kernel"
@@ -81,7 +81,7 @@
   },
   "groups": {
     "ppg": {
-      "gated": {
+      "multitaper": {
         "patch_sizes": "4",
         "kernels": "9,17,33"
       },
@@ -113,7 +113,7 @@
       }
     },
     "imu": {
-      "gated": {
+      "multitaper": {
         "patch_sizes": "2",
         "kernels": "5,9"
       },
@@ -145,7 +145,7 @@
       }
     },
     "ecg_eeg": {
-      "gated": {
+      "multitaper": {
         "patch_sizes": "8",
         "kernels": "33,65,129"
       },

@@ -16,6 +16,12 @@ from runner.data_utils import (
     set_domains,
     resolve_n_class,
 )
+from runner.tokenizer_config import (
+    TOKENIZER_NAMING_VERSION,
+    canonical_method_name,
+    canonical_tokenizer_name,
+    migrate_run_names,
+)
 from runner.training import train_one_run_ddp
 from runner.evaluation import summarize_csv
 
@@ -37,10 +43,12 @@ def parse_args():
     p.add_argument("--backbone", type=str, default="Transformer",
                    choices=["Transformer", "PathFormer", "MedFormer", "totem",
                             "ScaleFormer", "PerimidFormer", "kairos", "MTST"])
-    p.add_argument("--tokenizer", type=str, default="normal",
-                   choices=["normal", "overlap_linear", "multitaper", "multikernel", "multilinear", "kernel", "fft_moe"])
+    p.add_argument("--tokenizer", type=canonical_tokenizer_name, default="normal",
+                   choices=["normal", "overlap_linear", "multitaper", "legacy_time_mixing",
+                            "multilinear", "kernel", "fft_moe"])
 
-    p.add_argument("--method", default="gated", choices=["gated", "linear", "overlap", "equal-gates",
+    p.add_argument("--method", type=canonical_method_name, default="multitaper",
+                   choices=["multitaper", "linear", "overlap", "equal-gates",
                    "same-kernel", "single-kernel", "multilinear", "window-sweep", "totem", "medformer", "kairos",
                    "pathformer", "scaleformer", "perimidformer", "mtst"],
                    help="Method selected by --preset paper")
@@ -173,7 +181,7 @@ def parse_args():
     if selected.config is not None:
         if selected.preset is not None:
             p.error("Choose either --config or --preset")
-        settings = json.loads(selected.config.read_text())
+        settings = migrate_run_names(json.loads(selected.config.read_text()))
         allowed = set(vars(cli_args)) - {"config", "preset"}
         unknown = settings.keys() - allowed
         if unknown:
@@ -192,7 +200,7 @@ def parse_args():
         method_settings.update(spec.get("overrides", {}).get(method, {}))
         p.set_defaults(**(config["training"] | spec.get("settings", {}) | method_settings))
         cli_args = p.parse_args()
-    elif selected.config is None and cli_args.method != "gated":
+    elif selected.config is None and cli_args.method != "multitaper":
         p.error("--method requires --preset paper; use --tokenizer or --backbone for direct runs")
     if cli_args.overlap_stride is not None and cli_args.overlap_stride < 1:
         p.error("--overlap_stride must be positive")
@@ -229,7 +237,9 @@ def main():
             args.out_root,
             tag=f"{args.dataset}_patches_{args.tokenizer}_{args.backbone}")
         with open(os.path.join(run_dir, "config.json"), "w") as f:
-            json.dump({key: value for key, value in vars(args).items() if key not in {"config", "preset"}}, f, indent=2)
+            saved_config = {key: value for key, value in vars(args).items() if key not in {"config", "preset"}}
+            saved_config["tokenizer_naming_version"] = TOKENIZER_NAMING_VERSION
+            json.dump(saved_config, f, indent=2)
     else:
         run_dir = None
 

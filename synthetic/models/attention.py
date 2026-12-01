@@ -236,6 +236,7 @@ class Transformer(nn.Module):
 
 
 class Seq_Transformer(nn.Module):
+    """Appendix I backbone. The published sweep uses the linear patch tokenizer."""
     def __init__(self, n_channel, len_sw, n_classes, dim=128, depth=4, heads=4, mlp_dim=64, dropout=0.1, patch_size=1, patch_size_lift=4, tokenizer="normal"):
         super().__init__()
         assert patch_size >= 1, "patch_size must be >= 1"
@@ -258,12 +259,13 @@ class Seq_Transformer(nn.Module):
             n_tokens_one = ((len_sw // 2) + patch_size_lift - 1) // patch_size_lift
             n_tokens = 2 * n_tokens_one
 
-        elif tokenizer == "multitaper":
-            self.patch_to_embedding = MultiTaperPatchEmbedding(n_channel, dim, patch_size, K=6, learn_tapers=True)
+        # These two prototype branches retain their old keys in this synthetic backbone.
+        elif tokenizer in ("legacy_tapered_patches", "multitaper"):
+            self.patch_to_embedding = LegacyTaperedPatches(n_channel, dim, patch_size, K=6, learn_tapers=True)
             n_tokens = (len_sw + patch_size - 1) // patch_size
 
-        elif tokenizer == "multikernel":
-            self.patch_to_embedding = MultiKernelPatchEmbedding(n_channel, dim, patch_size, kernels=(9,17,33), dilations=None)
+        elif tokenizer in ("legacy_averaged_conv", "multikernel"):
+            self.patch_to_embedding = LegacyAveragedConvTokenizer(n_channel, dim, patch_size, kernels=(9,17,33), dilations=None)
             n_tokens = (len_sw + patch_size - 1) // patch_size
 
         else:
@@ -287,7 +289,7 @@ class Seq_Transformer(nn.Module):
             x = rearrange(forward_seq, "b c (n p) -> b n (p c)", p=P)
             x = self.patch_to_embedding(x)
 
-        elif self.tokenizer in ("multitaper", "multikernel", "lifted"):
+        elif self.tokenizer in ("legacy_tapered_patches", "legacy_averaged_conv", "multitaper", "multikernel", "lifted"):
             x = self.patch_to_embedding(forward_seq)  # already (B,N,dim)
 
         cls = self.c_token.expand(B, 1, -1)
@@ -298,8 +300,7 @@ class Seq_Transformer(nn.Module):
 
     def extra_loss(self):
         loss = 0.0
-        # Multi-taper penalty
-        if self.tokenizer == "multitaper" and hasattr(self.patch_to_embedding, "orth_penalty"):
+        if self.tokenizer in ("legacy_tapered_patches", "multitaper") and hasattr(self.patch_to_embedding, "orth_penalty"):
             loss += 1e-3 * self.patch_to_embedding.orth_penalty()
             
         # Lifting penalty
@@ -310,7 +311,7 @@ class Seq_Transformer(nn.Module):
             
         return loss
 
-class MultiTaperPatchEmbedding(nn.Module):
+class LegacyTaperedPatches(nn.Module):
     """
     Input:  x (B,C,T)
     Output: tokens (B,N,dim) where N = ceil(T/patch_size)
@@ -385,7 +386,7 @@ class MultiTaperPatchEmbedding(nn.Module):
         return z.mean(dim=2)
 
 #
-class MultiKernelPatchEmbedding(nn.Module):
+class LegacyAveragedConvTokenizer(nn.Module):
     """
     Multi-conv views with stride=patch_size -> one token per patch, then average views.
     Input:  (B,C,T)
@@ -432,6 +433,11 @@ class MultiKernelPatchEmbedding(nn.Module):
         y = torch.stack(outs, dim=0).mean(dim=0)  # (B,dim,N)
         y = y.transpose(1, 2)                     # (B,N,dim)
         return self.norm(y)
+
+
+# Preserve the old class paths for whole-model checkpoint loading.
+MultiTaperPatchEmbedding = LegacyTaperedPatches
+MultiKernelPatchEmbedding = LegacyAveragedConvTokenizer
 
 
 class _Seq_Transformer(nn.Module): # the transformer used in TS-TCC: without positional encoding

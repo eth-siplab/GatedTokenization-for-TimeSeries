@@ -7,9 +7,11 @@ import math
 
 # Historical class names remain available for full-model checkpoints.
 from gated_tokenization.tokenizers.gated import GatedTokenizer, MultiKernelPatchEmbedding
+from gated_tokenization.tokenizers.multitaper import MultitaperTokenizer
 from gated_tokenization.tokenizers.legacy import (
     FFTGatedPatchEmbedding,
     LearnableLiftingStep,
+    LegacyTimeMixingTokenizer,
     LiftedPatchEmbedding,
     MultiTaperPatchEmbedding,
 )
@@ -203,12 +205,12 @@ class Seq_Transformer(nn.Module):
             n_tokens_one = ((len_sw // 2) + patch_size_lift - 1) // patch_size_lift
             n_tokens = 2 * n_tokens_one
 
-        elif tokenizer == "multitaper":
-            self.patch_to_embedding = MultiTaperPatchEmbedding(n_channel, dim=dim, patch_size=patch_size, K=3)
+        elif tokenizer == "legacy_time_mixing":
+            self.patch_to_embedding = LegacyTimeMixingTokenizer(n_channel, dim=dim, patch_size=patch_size, K=3)
             n_tokens = (len_sw + patch_size - 1) // patch_size
 
-        elif tokenizer == "multikernel":
-            self.patch_to_embedding = GatedTokenizer(
+        elif tokenizer in ("multitaper", "multikernel"):
+            self.patch_to_embedding = MultitaperTokenizer(
                 n_channel, dim, patch_size, kernels=(65, 129) if kernels is None else kernels,
                 fixed_equal_gates=fixed_equal_gates,
             )
@@ -300,7 +302,7 @@ class Seq_Transformer(nn.Module):
         elif type(self.patch_to_embedding) is nn.Linear and self.tokenizer == "overlap_linear":
             x = self.patch_to_embedding(overlap_patches(forward_seq, self.patch_size, self.patch_stride))
 
-        elif self.tokenizer in ("normal", "overlap_linear", "multitaper", "multikernel",
+        elif self.tokenizer in ("normal", "overlap_linear", "multitaper", "multikernel", "legacy_time_mixing",
                                 "multilinear", "kernel", "lifted", "fft_moe"):
             x = self.patch_to_embedding(forward_seq)
 
@@ -322,7 +324,7 @@ class Seq_Transformer(nn.Module):
 
     def extra_loss(self):
         loss = 0.0
-        if self.tokenizer == "multitaper" and hasattr(self, "patch_to_embedding") and hasattr(self.patch_to_embedding, "orth_penalty"):
+        if self.tokenizer in ("multitaper", "legacy_time_mixing") and hasattr(self.patch_to_embedding, "orth_penalty"):
             loss += 1e-3 * self.patch_to_embedding.orth_penalty()
         if self.tokenizer == "lifted":
             lifter = self.patch_to_embedding.lifting

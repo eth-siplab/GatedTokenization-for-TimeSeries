@@ -12,6 +12,9 @@ import torch.distributed as dist
 from torch.utils.data import DataLoader, ConcatDataset
 from torch.utils.data.distributed import DistributedSampler
 
+from gated_tokenization.tokenizers import MultitaperTokenizer
+
+from .tokenizer_config import TOKENIZER_NAMING_VERSION
 from .ddp_utils import (is_main, set_seed, allreduce_sum_,
                          move_batch_to_device)
 from .data_utils import (prep_dataset, _infer_C_T_from_sample,
@@ -26,22 +29,17 @@ def _ckpt_path(run_dir, seed, td, patch):
     return os.path.join(ckpt_dir, f"best_seed{seed}_td{td}_P{patch}.pt")
 
 
-def _record_multikernel_gates(args, model, seed, target_domain, patch_size, run_dir):
-
-    tokenizer_l = str(getattr(args, "tokenizer", "normal")).strip().lower()
-    if tokenizer_l != "multikernel":
-        return
-
+def _record_multitaper_gates(args, model, seed, target_domain, patch_size, run_dir):
     patch_embed = getattr(model, "transformer", None)
     patch_embed = getattr(patch_embed, "patch_to_embedding", None)
-    if patch_embed is None or not hasattr(patch_embed, "gate_summary"):
+    if not isinstance(patch_embed, MultitaperTokenizer):
         return
 
     info = patch_embed.gate_summary()
     row = dict(seed=seed, target_domain=target_domain, stride=patch_size, **info)
     with open(os.path.join(run_dir, "gates.jsonl"), "a") as file:
         file.write(json.dumps(row) + "\n")
-    if getattr(args, "_printed_multikernel_gates", False):
+    if getattr(args, "_printed_multitaper_gates", False):
         return
     kernels = info["kernels"]
     dilations = info["dilations"]
@@ -49,14 +47,14 @@ def _record_multikernel_gates(args, model, seed, target_domain, patch_size, run_
     sigmoid = info["sigmoid_gates"]
     normalized = info["normalized_gates"]
 
-    print("\n[multikernel] learned gate weights (printed once after best checkpoint reload)")
-    print(f"[multikernel] seed={seed} target_domain={target_domain} patch_size={patch_size}")
+    print("\n[multitaper] learned gate weights (printed once after best checkpoint reload)")
+    print(f"[multitaper] seed={seed} target_domain={target_domain} patch_size={patch_size}")
     for k, d, r, s, n in zip(kernels, dilations, raw, sigmoid, normalized):
         print(
-            f"[multikernel] kernel={k} dilation={d} "
+            f"[multitaper] kernel={k} dilation={d} "
             f"raw={r:.6f} sigmoid={s:.6f} normalized={n:.6f}"
         )
-    args._printed_multikernel_gates = True
+    args._printed_multitaper_gates = True
 
 
 def train_one_run_ddp(args, seed, target_domain, patch_size,
@@ -225,12 +223,14 @@ def train_one_run_ddp(args, seed, target_domain, patch_size,
             best_epoch = ep
             bad_epochs = 0
             if is_main(rank):
+                saved_args = {key: value for key, value in vars(args).items() if key != "config"}
+                saved_args["tokenizer_naming_version"] = TOKENIZER_NAMING_VERSION
                 torch.save({
                     "state_dict": ddp.module.state_dict(),
                     "seed": seed, "target_domain": target_domain,
                     "patch_size": patch_size, "T": T, "C": C,
                     "best_epoch": best_epoch, "best_val_score": best_score,
-                    "monitor": args.monitor, "args": {key: value for key, value in vars(args).items() if key != "config"},
+                    "monitor": args.monitor, "args": saved_args,
                 }, ckpt_path)
         else:
             bad_epochs += 1
@@ -251,7 +251,7 @@ def train_one_run_ddp(args, seed, target_domain, patch_size,
     test_m = eval_fn(ddp, test_loader, device, amp=args.amp, criterion=criterion)
 
     if is_main(rank):
-        _record_multikernel_gates(
+        _record_multitaper_gates(
             args=args,
             model=ddp.module,
             seed=seed,

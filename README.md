@@ -2,23 +2,23 @@
 
 NeurIPS 2026 · [Paper on OpenReview](https://openreview.net/forum?id=iQ0TBYaLes)
 
-Time-series tokenization trades off temporal detail against estimation stability. Short windows retain local changes but contain fewer samples for each token estimate. Long windows stabilize estimation while compressing more variation into each token. Our tokenizer applies temporal convolutions with different kernel sizes on a shared grid. It combines their outputs with learned scalar sigmoid gates, then normalizes the result before passing it to the Transformer. The shared stride determines the number of tokens.
+Time-series tokenization trades off temporal detail against estimation stability. Short windows retain local changes but contain fewer samples for each token estimate. Long windows stabilize estimation while compressing more variation into each token. The paper proposes **learning-based Multitaper**. Classical multitaper estimation combines estimates from several fixed tapers. Our tokenizer takes the same idea of combining views and learns temporal convolutions with different kernel sizes on a shared grid. It sums the views with learned scalar sigmoid gates, then applies layer normalization before passing the tokens to the Transformer. The shared stride determines the number of tokens.
 
-## Use the gated tokenizer
+## Use the Multitaper tokenizer
 
-The standalone tokenizer lives in [`gated_tokenization/tokenizers/gated.py`](gated_tokenization/tokenizers/gated.py). It takes a tensor shaped `(batch, channels, time)` and returns `(batch, tokens, embedding_dim)`. The example uses the PPG preset's kernel lengths and stride. It runs on CPU and needs only PyTorch and einops.
+The standalone tokenizer lives in [`gated_tokenization/tokenizers/multitaper.py`](gated_tokenization/tokenizers/multitaper.py). It takes a tensor shaped `(batch, channels, time)` and returns `(batch, tokens, embedding_dim)`. The example uses the PPG preset's kernel lengths and stride. It runs on CPU and needs only PyTorch and einops.
 
 ```python
 import torch
-from gated_tokenization.tokenizers import GatedTokenizer
+from gated_tokenization.tokenizers import MultitaperTokenizer
 
-tokenizer = GatedTokenizer(n_channel=1, dim=64, patch_size=4, kernels=(9, 17, 33))
+tokenizer = MultitaperTokenizer(n_channel=1, dim=64, patch_size=4, kernels=(9, 17, 33))
 signal = torch.randn(2, 1, 200)
 tokens = tokenizer(signal)
 print(tokens.shape)  # torch.Size([2, 50, 64])
 ```
 
-Run the same example with `python -m examples.gated_tokenizer`. In the gated, single-kernel, and multilinear tokenizers, `patch_size` is the shared stride. For the two linear patch baselines it is the patch length.
+Run the same example with `python -m examples.multitaper_tokenizer`. In the Multitaper, single-kernel, and multilinear tokenizers, `patch_size` is the shared stride. For the two linear patch baselines it is the patch length.
 
 ## Installation
 
@@ -44,30 +44,32 @@ train_tokens() {
   torchrun --standalone --nproc-per-node=1 train.py \
     --preset paper --dataset "$DATASET" "$@"
 }
-train_tokens --method gated
+train_tokens --method multitaper
 ```
 
 | Method | Token formation | Training command |
 | --- | --- | --- |
-| Gated sum | Convolutional views with different kernel lengths and a learned sigmoid weight per view | `train_tokens --method gated` |
+| **Multitaper (ours)** | Convolutional views with different kernel lengths, combined by a learned gated sum | `train_tokens --method multitaper` |
 | Linear | Non-overlapping patches followed by a linear projection | `train_tokens --method linear` |
 | Overlapping linear | Strided, overlapping patches followed by a linear projection | `train_tokens --method overlap` |
-| Fixed equal gates | The same convolutional views as gated sum, with each weight fixed at 0.5 | `train_tokens --method equal-gates` |
+| Fixed equal gates | The Multitaper convolutional views with each weight fixed at 0.5 | `train_tokens --method equal-gates` |
 | Same kernel | Independent convolutional views with the same kernel length and learned gates | `train_tokens --method same-kernel` |
 | Single kernel | One convolutional view followed by layer normalization | `train_tokens --method single-kernel` |
 | Multilinear | Gated linear projections of different context lengths on a shared grid | `train_tokens --method multilinear` |
 | Linear window sweep | Repeats the linear baseline over the dataset's configured patch lengths | `train_tokens --method window-sweep` |
 | TOTEM | Frozen VQ-VAE codebook with a downstream Transformer | `train_tokens --method totem` |
 
-For standalone ablations, pass `fixed_equal_gates=True` for fixed weights or repeat a kernel length, for example `kernels=(5, 5)`, for independently parameterized views with the same temporal support. The convolutional presets use `multikernel` as the tokenizer key in saved configs.
+For standalone ablations, pass `fixed_equal_gates=True` for fixed weights or repeat a kernel length, for example `kernels=(5, 5)`, for independently parameterized views with the same temporal support.
 
-The experimental time-mixing (`multitaper`), FFT mixture (`fft_moe`), and lifting (`lifted`) tokenizers live in [`legacy.py`](gated_tokenization/tokenizers/legacy.py) for compatibility. The CWT codebook branch also remains available to historical model callers that supply a VQ-VAE. For the paper's multitaper-inspired method, select `--method gated`.
+### Compatibility with earlier runs
+
+`GatedTokenizer`, `--method gated`, and `--tokenizer multikernel` remain aliases for the paper's Multitaper tokenizer. To run the older time-mixing prototype directly, use `--tokenizer legacy_time_mixing`. The loader preserves that prototype for older saved runs whose tokenizer key was `multitaper`. New run files record the naming version automatically. For a handwritten run config that uses the new meaning of `"tokenizer": "multitaper"`, include `"tokenizer_naming_version": 2`.
 
 ## Evaluate a checkpoint
 
-Training selects the checkpoint with the lowest validation loss and evaluates it on the test split. Each run writes per-fold metrics to `results.csv` and aggregates them across seeds in `summary.json`. Gated runs also write the learned weights to `gates.jsonl`.
+Training selects the checkpoint with the lowest validation loss and evaluates it on the test split. Each run writes per-fold metrics to `results.csv` and aggregates them across seeds in `summary.json`. Multitaper runs also write the gate weights to `gates.jsonl`.
 
-Set `RUN_DIR` to the directory printed by the gated run. The checkpoint below is for seed 1, held-out subject 0, and stride 2.
+Set `RUN_DIR` to the directory printed by the Multitaper run. The checkpoint below is for seed 1, held-out subject 0, and stride 2.
 
 ```bash
 python evaluate.py summary "$RUN_DIR"
