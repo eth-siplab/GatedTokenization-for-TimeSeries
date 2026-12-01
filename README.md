@@ -2,27 +2,26 @@
 
 NeurIPS 2026 · [Paper on OpenReview](https://openreview.net/forum?id=iQ0TBYaLes)
 
-Time-series tokenization trades off temporal detail against estimation stability. Short windows retain local changes but contain fewer samples for each token estimate. Long windows stabilize estimation while compressing more variation into each token. The paper proposes **learning-based Multitaper**. Classical multitaper estimation combines estimates from several fixed tapers. Our tokenizer takes the same idea of combining views and learns temporal convolutions with different kernel sizes on a shared grid. It sums the views with learned scalar sigmoid gates, then applies layer normalization before passing the tokens to the Transformer. The shared stride determines the number of tokens.
+https://github.com/user-attachments/assets/abdd94cb-4a7d-4692-b34f-7ca292c9e426
 
-## Use the Multitaper tokenizer
+We study how window length affects time-series tokenization. Short windows capture local changes. Long windows provide more samples for estimation. Inspired by classical multitaper estimation, our **Multitaper** tokenizer uses convolutions of different lengths at each token position. It sums their outputs with learned sigmoid gates and applies layer normalization before the Transformer.
 
-The standalone tokenizer lives in [`gated_tokenization/tokenizers/multitaper.py`](gated_tokenization/tokenizers/multitaper.py). It takes a tensor shaped `(batch, channels, time)` and returns `(batch, tokens, embedding_dim)`. The example uses the PPG preset's kernel lengths and stride. It runs on CPU and needs only PyTorch and einops.
+## Use Multitaper
 
 ```python
 import torch
 from gated_tokenization.tokenizers import MultitaperTokenizer
 
 tokenizer = MultitaperTokenizer(n_channel=1, dim=64, patch_size=4, kernels=(9, 17, 33))
-signal = torch.randn(2, 1, 200)
-tokens = tokenizer(signal)
-print(tokens.shape)  # torch.Size([2, 50, 64])
+signal = torch.randn(2, 1, 200)  # (batch, channels, samples)
+tokens = tokenizer(signal)     # (2, 50, 64)
 ```
 
-Run the same example with `python -m examples.multitaper_tokenizer`. In the Multitaper, single-kernel, and multilinear tokenizers, `patch_size` is the shared stride. For the two linear patch baselines it is the patch length.
+Here `patch_size` is the stride. A 200-sample input gives 50 tokens. Run the example on CPU with `python -m examples.multitaper_tokenizer`. [Tokenizer implementation](gated_tokenization/tokenizers/multitaper.py)
 
 ## Installation
 
-Use Python 3.11 and a CUDA-capable GPU for training and checkpoint evaluation. The commands below install PyTorch 2.9.1 with CUDA 12.8.
+Training and checkpoint evaluation use Python 3.11 and a CUDA-capable GPU.
 
 ```bash
 python3.11 -m venv .venv
@@ -31,45 +30,36 @@ python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://downl
 python -m pip install -r requirements.txt
 ```
 
-## Train and compare tokenizers
+## Training
 
-For the UCI HAR example, extract the dataset so `data/UCI HAR Dataset/` contains `train/` and `test/`. The loader builds its per-subject cache on first use. [UCI HAR dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
-
-Set up the command below from the repository root. The paper presets use three seeds and all five UCI HAR test folds. To run on another dataset, prepare the files and change `DATASET`. [Dataset preparation](docs/DATASETS.md)
+Extract UCI HAR to `data/UCI HAR Dataset/` so it contains `train/` and `test/`. Run from the repository root. The preset runs three seeds across five held-out subjects. [UCI HAR dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) · [Other datasets](docs/DATASETS.md)
 
 ```bash
-export UCIHAR_RAW_DIR="$PWD/data/UCI HAR Dataset"
-DATASET=ucihar
-train_tokens() {
-  torchrun --standalone --nproc-per-node=1 train.py \
-    --preset paper --dataset "$DATASET" "$@"
-}
-train_tokens --method multitaper
+torchrun --standalone --nproc-per-node=1 train.py \
+  --preset paper --dataset ucihar --method multitaper
 ```
 
-| Method | Token formation | Training command |
+Change `--method` to run a baseline or ablation.
+
+| Method | Flag | Tokenizer |
 | --- | --- | --- |
-| **Multitaper (ours)** | Convolutional views with different kernel lengths, combined by a learned gated sum | `train_tokens --method multitaper` |
-| Linear | Non-overlapping patches followed by a linear projection | `train_tokens --method linear` |
-| Overlapping linear | Strided, overlapping patches followed by a linear projection | `train_tokens --method overlap` |
-| Fixed equal gates | The Multitaper convolutional views with each weight fixed at 0.5 | `train_tokens --method equal-gates` |
-| Same kernel | Independent convolutional views with the same kernel length and learned gates | `train_tokens --method same-kernel` |
-| Single kernel | One convolutional view followed by layer normalization | `train_tokens --method single-kernel` |
-| Multilinear | Gated linear projections of different context lengths on a shared grid | `train_tokens --method multilinear` |
-| Linear window sweep | Repeats the linear baseline over the dataset's configured patch lengths | `train_tokens --method window-sweep` |
-| TOTEM | Frozen VQ-VAE codebook with a downstream Transformer | `train_tokens --method totem` |
+| **Multitaper (ours)** | `--method multitaper` | Different kernel lengths with learned gates |
+| Linear | `--method linear` | Linear projection of non-overlapping patches |
+| Overlapping linear | `--method overlap` | Linear projection of overlapping patches |
+| Fixed equal gates | `--method equal-gates` | Multitaper with every gate fixed at 0.5 |
+| Same kernel | `--method same-kernel` | Independent convolutional views of the same length |
+| Single kernel | `--method single-kernel` | One convolution followed by layer normalization |
+| Multilinear | `--method multilinear` | Gated sum of linear projections over different window lengths |
+| Linear window sweep | `--method window-sweep` | Linear baseline at several window lengths |
+| TOTEM | `--method totem` | Frozen VQ-VAE codebook |
 
-For standalone ablations, pass `fixed_equal_gates=True` for fixed weights or repeat a kernel length, for example `kernels=(5, 5)`, for independently parameterized views with the same temporal support.
+In Python, pass `fixed_equal_gates=True` for the equal-gate ablation or repeat a kernel length, such as `kernels=(5, 5)`, for the same-kernel ablation.
 
-### Compatibility with earlier runs
+## Evaluation
 
-`GatedTokenizer`, `--method gated`, and `--tokenizer multikernel` remain aliases for the paper's Multitaper tokenizer. To run the older time-mixing prototype directly, use `--tokenizer legacy_time_mixing`. The loader preserves that prototype for older saved runs whose tokenizer key was `multitaper`. New run files record the naming version automatically. For a handwritten run config that uses the new meaning of `"tokenizer": "multitaper"`, include `"tokenizer_naming_version": 2`.
+Training evaluates the checkpoint with the lowest validation loss on the test set. The run directory contains per-fold metrics in `results.csv`, averages across seeds in `summary.json`, and Multitaper gate weights in `gates.jsonl`.
 
-## Evaluate a checkpoint
-
-Training selects the checkpoint with the lowest validation loss and evaluates it on the test split. Each run writes per-fold metrics to `results.csv` and aggregates them across seeds in `summary.json`. Multitaper runs also write the gate weights to `gates.jsonl`.
-
-Set `RUN_DIR` to the directory printed by the Multitaper run. The checkpoint below is for seed 1, held-out subject 0, and stride 2.
+Set `RUN_DIR` to the directory printed by training. The example checkpoint is from the UCI HAR run above.
 
 ```bash
 python evaluate.py summary "$RUN_DIR"
@@ -77,22 +67,24 @@ torchrun --standalone --nproc-per-node=1 evaluate.py checkpoint \
   "$RUN_DIR/checkpoints/best_seed1_td0_P2.pt"
 ```
 
-## Comparison backbones
+## Baselines
 
-The repository includes Medformer and the TOTEM tokenizer. The Kairos adapter uses the upstream source checkout. To set it up, run the following commands. [Kairos](https://github.com/foundation-model-research/Kairos)
+Use `--method medformer` for Medformer. For Kairos, clone the repository at the commit below before training.
 
 ```bash
 python -m pip install -r requirements-kairos.txt
 git clone https://github.com/foundation-model-research/Kairos.git models/kairos
 git -C models/kairos checkout 25182dcce8eddf5d823baa460db7757071338a16
-train_tokens --method kairos
+
+torchrun --standalone --nproc-per-node=1 train.py \
+  --preset paper --dataset ucihar --method kairos
 ```
 
-PathFormer, ScaleFormer, Peri-midFormer, and MTST configs require the corresponding study-adapted models supplied separately.
+PathFormer, ScaleFormer, Peri-midFormer, and MTST require separate model implementations.
 
-## Synthetic benchmark
+## Synthetic experiment
 
-Appendix I compares tokenization at two sampling rates. The second condition doubles both the sampling rate and the patch length, keeping the duration of each token fixed.
+The Appendix I experiment doubles the sampling rate and patch length together to keep the duration of each token fixed.
 
 ```bash
 torchrun --standalone --nproc-per-node=1 --module synthetic.train --profile paper
@@ -109,3 +101,4 @@ torchrun --standalone --nproc-per-node=1 --module synthetic.train --profile pape
   url       = {https://openreview.net/forum?id=iQ0TBYaLes}
 }
 ```
+````
