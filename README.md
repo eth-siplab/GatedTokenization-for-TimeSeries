@@ -4,9 +4,9 @@ NeurIPS 2026 · [Paper on OpenReview](https://openreview.net/forum?id=iQ0TBYaLes
 
 https://github.com/user-attachments/assets/abdd94cb-4a7d-4692-b34f-7ca292c9e426
 
-We study how window length affects time-series tokenization. Short windows capture local changes. Long windows provide more samples for estimation. Inspired by classical multitaper estimation, our **Multitaper** tokenizer uses convolutions of different lengths at each token position. It sums their outputs with learned sigmoid gates and applies layer normalization before the Transformer.
+For temporal tokenization, short windows capture local changes and long windows provide more samples for estimation. Inspired by classical multitaper estimation, our tokenizer uses kernels of different lengths at each token position. It sums their outputs with learned sigmoid gates and applies layer normalization before the Transformer.
 
-## Use Multitaper
+## Use our tokenizer
 
 ```python
 import torch
